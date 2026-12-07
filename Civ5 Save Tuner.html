@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Civ V Save Tuner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool for a strategy-game player, calm and exact
+   IDEA Civ V's own setup screen: bronze-edged teal panels, carved capital titles, a roster of leaders
+   PICTURE the live player roster, team-coloured rows with status, difficulty and password controls, under a byte map of the file
+   COLOUR deep sea-teal ground, parchment ink, bronze accent, team hues on chips only
+   TYPE Cinzel 600 display + Source Sans 3 text
+   LAYOUT title and file box across the top, map strip, roster full width, three setting panels, decoded header; phone stacks with a sticky save dock */
+:root{color-scheme:light dark;--bg:light-dark(#efe7d4,#0b262c);--panel:light-dark(#fbf6ea,#103540);--ink:light-dark(#1a2a2e,#efe5cc);--mute:light-dark(#5a6560,#a9b7a8);--line:light-dark(#d8ccb0,#25525c);--bronze:light-dark(#8a5a12,#d6aa5c);--teal:light-dark(#0f5a66,#5fc0c9);--warn:light-dark(#a3301c,#ff8a6e);--field:light-dark(#fffdf7,#0a2a31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2{font-family:Cinzel,Georgia,serif;font-weight:700;letter-spacing:-.01em;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(22px,3.5vw,44px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}
+button,.btn,select,input{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--bronze);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:linear-gradient(180deg,color-mix(in oklab,var(--teal) 22%,var(--bg)),var(--bg));border-bottom:1px solid var(--line)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 32px;align-items:end}
+h1{font-size:clamp(32px,4.6vw,50px)}
+.lede{margin:10px 0 0;max-width:62ch;color:var(--mute)}
+.filebox{display:grid;gap:6px;justify-items:end;text-align:right}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--bronze)}
+.btn.primary{background:var(--bronze);border-color:var(--bronze);color:light-dark(#fff8ea,#1b1306)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+#fname{font-weight:600;overflow-wrap:anywhere}
+#fmeta{color:var(--mute);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 16px;padding:0;list-style:none}
+.chips li{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;white-space:nowrap}
+.chips b{color:var(--bronze);font-weight:600}
+.mapbar{display:flex;height:30px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.mapbar span{display:block;height:100%}
+.mapbar:empty,.chips:empty{display:none}
+.maplegend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:14px;color:var(--mute)}
+.maplegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.note{margin:14px 0 0;padding:10px 14px;border-left:3px solid var(--bronze);background:var(--panel);font-size:15px}
+.note:empty{display:none}
+.drop{outline:3px dashed var(--bronze);outline-offset:-8px}
+@media(max-width:700px){.head{grid-template-columns:1fr}.filebox{justify-items:start;text-align:left}}
+</style>
+<header class="band top" id="top">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>Civ V Save Tuner</h1>
+        <p class="lede">Change the game setup that Civilization V locks after turn one: victory types, turn limit, players, difficulty, game options. Edits only touch the save's settings header. Your original file stays as it was, and you get a tuned copy.</p>
+      </div>
+      <div class="filebox">
+        <label class="btn primary" for="file">Open a .Civ5Save</label>
+        <input type="file" id="file" accept=".Civ5Save,.civ5save" hidden>
+        <div id="fname"></div>
+        <div id="fmeta"></div>
+      </div>
+    </div>
+    <ul class="chips" id="chips"></ul>
+    <div class="mapbar" id="mapbar" aria-label="File layout"></div>
+    <div class="maplegend" id="maplegend"></div>
+    <p class="note" id="note">Open or drop a .Civ5Save file to begin. It is read in your browser and never uploaded. Saves usually live in Documents\My Games\Sid Meier's Civilization 5\Saves.</p>
+  </div>
+</header>
+
+<style>
+h2{font-size:clamp(24px,3vw,32px)}
+.sub{color:var(--mute);margin:6px 0 18px;max-width:75ch}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:14px;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.roster tbody tr{background:var(--panel)}
+.civ b{display:block;font-weight:600}
+.civ small{color:var(--mute);font-size:14px}
+.team{display:inline-grid;place-items:center;min-width:34px;height:28px;padding:0 8px;border-radius:6px;font-weight:700;color:#fff;font-size:14px;white-space:nowrap}
+select,input[type=text],input[type=number],input[type=search]{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink)}
+input[type=text]{width:100%;max-width:180px}
+.dead{color:var(--warn);font-weight:600}
+.changed{box-shadow:inset 0 0 0 2px var(--bronze)}
+.radio{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+input[type=radio],input[type=checkbox]{width:20px;height:20px;accent-color:var(--bronze);margin:0}
+details.minors{margin-top:18px}
+details.minors summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.minors ul{columns:3 14em;margin:6px 0 0;padding-left:20px;color:var(--mute)}
+@media(max-width:760px){.stack thead{display:none}.stack tr{display:grid;padding:12px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:4px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:14px}input[type=text]{max-width:60%}}
+</style>
+<main id="app" hidden>
+<section class="band" id="players">
+  <div class="wrap">
+    <h2>Players</h2>
+    <p class="sub">Switch a seat between human and AI (to continue without a friend, or to take over a civ), change each player's difficulty, set seat passwords, and choose whose view the save opens as. City-states and barbarians are left alone.</p>
+    <div class="scroll"><table class="roster stack" id="roster">
+      <thead><tr><th>Slot</th><th>Civilization</th><th>Player</th><th>Team</th><th>Status</th><th>Difficulty</th><th>Password</th><th>Opens as</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <details class="minors" id="minors"><summary></summary><ul></ul></details>
+  </div>
+</section>
+
+<style>
+.panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--bronze);border-radius:10px;padding:18px 20px}
+.panel h3{font:600 20px/1.2 Cinzel,Georgia,serif;margin:0 0 12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-bottom:1px solid color-mix(in oklab,var(--line) 60%,transparent)}
+.row:last-child{border-bottom:0}
+.row label{cursor:pointer;display:flex;align-items:center;gap:10px;flex:1;min-height:44px}
+.row input[type=number]{width:7.5em;text-align:right}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:4px 0 10px}
+.seg label{display:grid;place-items:center;min-height:44px;cursor:pointer;font-weight:600;font-size:15px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--bronze);color:light-dark(#fff8ea,#1b1306)}
+.seg label:has(input:focus-visible){outline:3px solid var(--teal);outline-offset:-3px}
+.tag{font-size:13px;color:var(--warn);font-weight:600;white-space:nowrap}
+.new{display:none;font-size:13px;color:var(--teal);white-space:nowrap}
+.row:has(input:checked) .new{display:inline}
+.turnbar{height:10px;background:color-mix(in oklab,var(--line) 70%,transparent);border-radius:5px;overflow:hidden;margin:10px 0 4px}
+.turnbar span{display:block;height:100%;background:var(--teal)}
+@media(max-width:1000px){.panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.panels{grid-template-columns:1fr}}
+</style>
+<section class="band" id="settings">
+  <div class="wrap">
+    <h2>Game settings</h2>
+    <p class="sub">The game reads these from the save's setup block every time the save is loaded, so changes apply right away. Turning off a system mid-game (religion, espionage, research) can leave existing items stranded.</p>
+    <div class="panels">
+      <div class="panel">
+        <h3>Victory &amp; length</h3>
+        <div id="victories"></div>
+        <div class="row"><label for="maxTurns">Max turns</label><input type="number" id="maxTurns" min="0" max="10000" step="1"></div>
+        <div class="turnbar"><span id="turnFill"></span></div>
+        <p class="hint" id="turnHint"></p>
+      </div>
+      <div class="panel">
+        <h3>Turns &amp; multiplayer</h3>
+        <div class="seg" role="radiogroup" aria-label="Turn mode" id="turnMode">
+          <label><input type="radio" name="tm" value="seq">Sequential</label>
+          <label><input type="radio" name="tm" value="sim">Simultaneous</label>
+          <label><input type="radio" name="tm" value="hyb">Hybrid</label>
+        </div>
+        <div class="row"><label><input type="checkbox" id="timerOn">Turn timer</label></div>
+        <div class="row"><label for="timerLen">Timer length</label><input type="number" id="timerLen" min="0" max="100000" step="1"></div>
+        <div class="row"><label><input type="checkbox" id="privateGame">Private game</label></div>
+        <div class="row"><label for="gameType">Game type <span class="tag">experimental</span></label><select id="gameType"><option value="0">Single player</option><option value="1">Multiplayer</option><option value="2">Hotseat</option></select></div>
+        <p class="hint">Timer length is in minutes, or hours with Pitboss on. Changing game type lets a save load from a different menu; keep the original in case the game refuses it.</p>
+      </div>
+      <div class="panel">
+        <h3>Game options</h3>
+        <div id="options"></div>
+        <p class="hint">Options this save doesn't list yet are written into it when you switch them on (marked “added”).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.changes{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px}
+.changes ol{margin:0;padding-left:22px}
+.changes li{padding:4px 0}
+.empty{color:var(--mute)}
+.howto{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px;font-size:15px}
+.howto h3{margin:0 0 8px;font:600 18px Cinzel,Georgia,serif}
+.howto code{overflow-wrap:anywhere;font-size:14px}
+@media(max-width:760px){.changes{grid-template-columns:1fr}}
+</style>
+<section class="band" id="changes">
+  <div class="wrap changes">
+    <div>
+      <h2>Pending changes</h2>
+      <p class="sub" id="chgSub"></p>
+      <ol id="chgList"></ol>
+    </div>
+    <div class="howto">
+      <h3>Putting the copy back</h3>
+      <p>Save into the folder that matches the game type, then load it from that menu:</p>
+      <p><code>Documents\My Games\Sid Meier's Civilization 5\Saves\multi</code> for multiplayer, <code>…\Saves\hotseat</code> for hotseat, <code>…\Saves\single</code> for single player.</p>
+      <p>In the Claude app the copy arrives inside a .zip (the viewer won't hand out .Civ5Save files directly). Unzip it first. Opened as a local file in a browser, the tuner saves the .Civ5Save directly.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.dechead{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:12px}
+#q{width:min(320px,100%)}
+.decwrap{max-height:min(70vh,720px);overflow:auto;border:1px solid var(--line);border-radius:8px}
+.dec th{position:sticky;top:0;background:var(--bg)}
+.dec td{font-size:14px}
+.dec td:nth-child(1),.dec td:nth-child(4){font-variant-numeric:tabular-nums;white-space:nowrap}
+.dec td:nth-child(1){color:var(--bronze)}
+.dec td:nth-child(5){overflow-wrap:anywhere;max-width:60ch}
+.dec tr.edit td:nth-child(2){font-weight:700}
+.dec .ty{color:var(--mute)}
+</style>
+<section class="band" id="decoded">
+  <div class="wrap">
+    <div class="dechead">
+      <div><h2>Decoded header</h2><p class="sub" id="decSub"></p></div>
+      <input type="search" id="q" placeholder="Filter fields, e.g. handicap" aria-label="Filter fields">
+    </div>
+    <div class="decwrap"><table class="dec">
+      <thead><tr><th>Offset</th><th>Field</th><th>Type</th><th>Bytes</th><th>Value</th></tr></thead>
+      <tbody id="decBody"></tbody>
+    </table></div>
+  </div>
+</section>
+</main>
+
+<style>
+.dock[hidden]{display:none}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:color-mix(in oklab,var(--panel) 92%,transparent);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom,0px))}
+.dock .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+#count{font-weight:600;margin-right:auto}
+#msg{flex-basis:100%;font-size:14px;color:var(--mute)}
+#msg:empty{display:none}
+#msg.err{color:var(--warn)}
+</style>
+<div class="dock" id="dock" hidden>
+  <div class="wrap">
+    <span id="count">No changes</span>
+    <button class="btn" id="reset" type="button">Reset</button>
+    <button class="btn primary" id="save" type="button">Save tuned copy</button>
+    <span id="msg" role="status"></span>
+  </div>
+</div>
+
+<script>
+/*CORE-START*/
+const Civ5 = (() => {
+  const TD = new TextDecoder('utf-8'), TE = new TextEncoder();
+  const HANDICAPS = ['SETTLER','CHIEFTAIN','WARLORD','PRINCE','KING','EMPEROR','IMMORTAL','DEITY','AI_DEFAULT'];
+  const hex = n => '0x' + n.toString(16).padStart(4, '0');
+  class Reader {
+    constructor(u8) { this.u = u8; this.dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); this.p = 0; this.fields = []; }
+    need(n) { if (this.p + n > this.u.length) throw new Error('The file ends early, at ' + hex(this.p) + '.'); }
+    add(name, type, off, len, value, extra) { this.fields.push(Object.assign({ name, type, off, len, value }, extra || {})); return value; }
+    int(name) { this.need(4); const o = this.p; this.p += 4; return this.add(name, 'int32', o, 4, this.dv.getInt32(o, true)); }
+    flt(name) { this.need(4); const o = this.p; this.p += 4; return this.add(name, 'float', o, 4, +this.dv.getFloat32(o, true).toFixed(4)); }
+    byte(name, type = 'bool') { this.need(1); const o = this.p; this.p += 1; return this.add(name, type, o, 1, this.u[o]); }
+    rawStr(where) {
+      this.need(4); const n = this.dv.getUint32(this.p, true);
+      if (n > 8192) throw new Error('Unexpected data in ' + where + ' at ' + hex(this.p) + '.');
+      this.need(4 + n); const v = TD.decode(this.u.subarray(this.p + 4, this.p + 4 + n)); this.p += 4 + n; return v;
+    }
+    str(name) { const o = this.p, v = this.rawStr(name); return this.add(name, 'string', o, this.p - o, v); }
+    raw(name, n) { this.need(n); const o = this.p; this.p += n; return this.add(name, 'bytes', o, n, this.u.slice(o, o + n)); }
+    vec(name, kind, expect = 64) {
+      this.need(4); const o = this.p, c = this.dv.getInt32(o, true);
+      if ((expect != null && c !== expect) || c < 0 || c > 4096) throw new Error(`Unrecognised layout: expected ${expect ?? 'a list'} for ${name} at ${hex(o)}, found ${c}. This build of the game may store its header differently.`);
+      this.p += 4; const vals = [], offs = [];
+      for (let i = 0; i < c; i++) {
+        offs.push(this.p);
+        if (kind === 'i') { this.need(4); vals.push(this.dv.getInt32(this.p, true)); this.p += 4; }
+        else if (kind === 'b') { this.need(1); vals.push(this.u[this.p]); this.p += 1; }
+        else vals.push(this.rawStr(name + '[' + i + ']'));
+      }
+      return this.add(name, { i: 'int32[]', b: 'bool[]', s: 'string[]' }[kind], o, this.p - o, vals, { offs, kind });
+    }
+    info(name) { this.int(name + '.id'); for (const k of ['civilopedia', 'description', 'help', 'disabledHelp', 'strategy', 'type', 'textKey', 'text']) this.str(name + '.' + k); }
+  }
+  const findBytes = (u8, nd, from) => { outer: for (let i = from; i <= u8.length - nd.length; i++) { for (let j = 0; j < nd.length; j++) if (u8[i + j] !== nd[j]) continue outer; return i; } return -1; };
+  const encStr = s => { const b = TE.encode(s), out = new Uint8Array(4 + b.length); new DataView(out.buffer).setUint32(0, b.length, true); out.set(b, 4); return out; };
+  const encInt = v => { const out = new Uint8Array(4); new DataView(out.buffer).setInt32(0, v, true); return out; };
+  // Validates a counted list of (KEY string, int) pairs starting at p; returns its end or -1.
+  function pairList(u8, dv, p) {
+    if (p + 4 > u8.length) return -1;
+    const c = dv.getInt32(p, true); if (c < 0 || c > 200) return -1; p += 4;
+    for (let i = 0; i < c; i++) {
+      if (p + 4 > u8.length) return -1;
+      const n = dv.getUint32(p, true); if (n < 1 || n > 128 || p + 8 + n > u8.length) return -1;
+      for (let j = 0; j < n; j++) { const x = u8[p + 4 + j]; if (!((x >= 48 && x <= 57) || (x >= 65 && x <= 90) || x === 95)) return -1; }
+      p += 8 + n;
+    }
+    return p;
+  }
+
+  function parse(u8) {
+    const r = new Reader(u8), dv = r.dv;
+    if (u8.length < 64 || TD.decode(u8.subarray(0, 4)) !== 'CIV5') throw new Error('This isn\'t a Civilization V save: it doesn\'t start with "CIV5".');
+    r.raw('fileSignature', 4); r.int('saveVersion'); r.str('gameVersion'); r.str('gameBuild'); r.int('turn'); r.byte('gameModeByte', 'byte');
+    for (const k of ['playerCiv', 'difficulty', 'startEra', 'currentEra', 'gameSpeed', 'worldSize', 'mapScript']) r.str(k);
+    const nd = r.int('dlcCount'); if (nd < 0 || nd > 300) throw new Error('Unrecognised DLC list.');
+    const dlc = [];
+    for (let i = 0; i < nd; i++) { r.raw(`dlc[${i}].guid`, 16); r.int(`dlc[${i}].enabled`); dlc.push(r.str(`dlc[${i}].name`)); }
+    const afterDlc = r.p, mapScript = r.fields.find(f => f.name === 'mapScript').value;
+    const hints = findBytes(u8, encStr(mapScript), afterDlc) - 12;
+    if (hints < afterDlc) throw new Error('Could not find the game setup block in this save.');
+    const mods = [], keep = r.fields.length;
+    try {
+      const nm = r.int('modCount'); if (nm < 0 || nm > 500) throw 0;
+      for (let i = 0; i < nm; i++) { r.str(`mod[${i}].id`); r.int(`mod[${i}].version`); mods.push(r.str(`mod[${i}].name`)); }
+      if (r.p > hints) throw 0;
+    } catch (e) { r.fields.length = keep; r.p = afterDlc; mods.length = 0; }
+    if (hints > r.p) r.raw('engineExtras', hints - r.p);
+    // Setup ("slot hints") block, CvPreGame::saveSlotHints
+    r.int('setupVersion'); r.int('gameSpeedId'); r.int('worldSizeId'); r.str('mapScript2');
+    r.vec('civIds', 'i'); r.vec('nicknames', 's'); r.vec('slotStatus', 'i'); r.vec('slotClaims', 'i'); r.vec('teams', 'i'); r.vec('handicaps', 'i');
+    r.vec('civKeys', 's'); r.vec('leaderKeys', 's');
+    // Archive, CvPreGame::writeArchive
+    const av = r.int('archiveVersion'); r.int('activePlayer'); r.str('adminPassword'); r.str('alias'); r.int('unknownA');
+    r.vec('artStyles', 'i'); r.byte('autorun'); r.flt('autorunTurnDelay'); r.int('autorunTurnLimit'); r.int('bandwidth'); r.int('calendar'); r.info('calendarInfo');
+    r.vec('civAdjectives', 's'); r.vec('civDescriptions', 's'); r.vec('civPasswords', 's'); r.vec('civShortDescriptions', 's');
+    r.int('climate'); r.info('climateInfo');
+    for (const k of ['desertPercentChange', 'jungleLatitude', 'hillRange', 'mountainPercent']) r.int('climateInfo.' + k);
+    for (const k of ['snowLatitudeChange', 'tundraLatitudeChange', 'grassLatitudeChange', 'desertBottomLatitudeChange', 'desertTopLatitudeChange', 'iceLatitude', 'randIceLatitude']) r.flt('climateInfo.' + k);
+    r.int('era'); r.vec('emailAddresses', 's'); r.flt('endTurnTimerLength'); r.vec('flagDecals', 's'); r.vec('forceControls', 'b', null);
+    r.int('gameMode'); r.str('gameName'); r.int('gameSpeedId2'); r.byte('gameStarted'); r.int('gameTurn'); r.int('gameType'); r.int('gameMapType'); r.byte('unknownB', 'byte');
+    r.vec('handicaps2', 'i'); r.vec('lastHumanHandicaps', 'i'); r.byte('isEarthMap'); r.byte('isInternetGame');
+    r.vec('leaderNames', 's'); r.str('loadFileName'); r.str('localPlayerEmail'); r.byte('mapNoPlayers'); r.int('mapRandomSeed'); r.byte('loadWBScenario'); r.byte('overrideScenarioHandicap');
+    r.str('mapScriptName'); r.int('maxCityElimination'); r.int('maxTurns'); r.int('numMinorCivs');
+    r.vec('minorCivTypes', 's'); r.vec('minorNationCivs', 'b'); r.byte('dummyValue'); r.vec('multiplayerOptions', 'b', null); r.vec('netIDs', 'i'); r.vec('nicknames2', 's');
+    r.int('numVictoryInfos'); r.int('pitBossTurnTime'); r.vec('playableCivs', 'b'); r.vec('playerColors', 's');
+    r.byte('privateGame'); r.byte('quickCombat'); r.byte('quickCombatDefault'); r.int('quickHandicap'); r.byte('quickstart'); r.byte('randomWorldSize'); r.byte('randomMapScript');
+    r.vec('readyPlayers', 'b'); r.int('seaLevel'); r.info('seaLevelInfo'); r.int('seaLevelInfo.seaLevelChange'); r.byte('dummyValue2');
+    r.vec('slotClaims2', 'i'); r.vec('slotStatus2', 'i'); r.str('smtpHost'); r.int('syncRandomSeed'); r.int('targetScore'); r.vec('teams2', 'i'); r.byte('transferredMap');
+    r.info('turnTimerInfo'); for (const k of ['baseTime', 'cityResource', 'unitResource', 'firstTurnMultiplier']) r.int('turnTimerInfo.' + k);
+    r.int('turnTimerType'); r.byte('cityScreenBlocked'); r.vec('victories', 'b', null); r.vec('whiteFlags', 'b'); r.info('worldInfo');
+    let k = 0;
+    for (; k < 64; k++) {
+      const a = r.p + 4 * k + 4, b = pairList(u8, dv, a), c = b < 0 ? -1 : pairList(u8, dv, b);
+      if (c < 0 || c + 4 > u8.length) continue;
+      const n = dv.getUint32(c, true);
+      if (n >= 1 && n <= 80 && c + 4 + n <= u8.length && u8.subarray(c + 4, c + 4 + n).every(x => x >= 32 && x < 127)) break;
+    }
+    if (k === 64) throw new Error('Could not find the game options list.');
+    for (let i = 0; i < k; i++) r.int('worldInfo.stat' + i);
+    r.int('worldSizeId2');
+    const nOpt = r.int('gameOptionCount'), options = [];
+    for (let i = 0; i < nOpt; i++) { const name = r.str(`gameOption[${i}].name`), off = r.p; options.push({ name, value: r.int(`gameOption[${i}].value`), off }); }
+    const optionsEnd = r.p;
+    const nMap = r.int('mapOptionCount');
+    for (let i = 0; i < nMap; i++) { r.str(`mapOption[${i}].name`); r.int(`mapOption[${i}].value`); }
+    r.str('versionString');
+    if (av >= 4) r.vec('turnNotifySteamInvite', 'b');
+    if (av >= 5) { r.vec('turnNotifyEmail', 'b'); r.vec('turnNotifyEmailAddress', 's'); }
+    const F = {}; for (const f of r.fields) if (!(f.name in F)) F[f.name] = f;
+    return { u8, fields: r.fields, F, options, optionsEnd, dlc, mods, headerEnd: r.p, bodyLength: u8.length - r.p };
+  }
+
+  function stateOf(P) {
+    const v = n => P.F[n].value, players = {};
+    v('civKeys').forEach((civ, i) => {
+      const st = v('slotStatus')[i];
+      if (!civ || civ === 'CIVILIZATION_MINOR' || civ === 'CIVILIZATION_BARBARIAN' || st === 4 || st === 0) return;
+      players[i] = { status: st, handicap: v('handicaps')[i], password: v('civPasswords')[i] };
+    });
+    const options = {}; for (const o of P.options) options[o.name] = o.value;
+    return { maxTurns: v('maxTurns'), victories: v('victories').map(Boolean), privateGame: !!v('privateGame'), timerLen: v('pitBossTurnTime'),
+      activePlayer: v('activePlayer'), gameType: v('gameType'), options, players };
+  }
+
+  // Turns the difference between the parsed save and the wanted state into byte patches.
+  function diff(P, S) {
+    const F = P.F, v = n => F[n].value, patches = [], changes = [];
+    const put = (off, len, bytes) => patches.push({ off, len, bytes: bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes) });
+    const strLen = off => 4 + new DataView(P.u8.buffer, P.u8.byteOffset).getUint32(off, true);
+    if (S.maxTurns !== v('maxTurns')) { put(F.maxTurns.off, 4, encInt(S.maxTurns)); changes.push(`Max turns ${v('maxTurns')} → ${S.maxTurns}`); }
+    S.victories.forEach((on, i) => { if (on !== !!v('victories')[i]) { put(F.victories.offs[i], 1, [on ? 1 : 0]); changes.push(`${VICTORIES[i] || 'Victory ' + i} victory ${on ? 'on' : 'off'}`); } });
+    if (S.privateGame !== !!v('privateGame')) { put(F.privateGame.off, 1, [S.privateGame ? 1 : 0]); changes.push(`Private game ${S.privateGame ? 'on' : 'off'}`); }
+    if (S.timerLen !== v('pitBossTurnTime')) { put(F.pitBossTurnTime.off, 4, encInt(S.timerLen)); changes.push(`Turn timer length ${v('pitBossTurnTime')} → ${S.timerLen}`); }
+    if (S.activePlayer !== v('activePlayer')) { put(F.activePlayer.off, 4, encInt(S.activePlayer)); changes.push(`Opens as slot ${S.activePlayer} (was ${v('activePlayer')})`); }
+    if (S.gameType !== v('gameType')) { put(F.gameType.off, 4, encInt(S.gameType)); put(F.gameModeByte.off, 1, [S.gameType]); changes.push(`Game type ${GAMETYPES[v('gameType')] || v('gameType')} → ${GAMETYPES[S.gameType]}`); }
+    for (const [slot, p] of Object.entries(S.players)) {
+      const i = +slot, who = `Slot ${i} (${nice(v('civKeys')[i])})`;
+      if (p.status !== v('slotStatus')[i]) { put(F.slotStatus.offs[i], 4, encInt(p.status)); put(F.slotStatus2.offs[i], 4, encInt(p.status)); changes.push(`${who}: ${STATUS[v('slotStatus')[i]]} → ${STATUS[p.status]}`); }
+      if (p.handicap !== v('handicaps')[i]) { put(F.handicaps.offs[i], 4, encInt(p.handicap)); put(F.handicaps2.offs[i], 4, encInt(p.handicap)); changes.push(`${who}: difficulty ${hname(v('handicaps')[i])} → ${hname(p.handicap)}`); }
+      if (p.password !== v('civPasswords')[i]) { const o = F.civPasswords.offs[i]; put(o, strLen(o), encStr(p.password)); changes.push(`${who}: password ${p.password ? 'set' : 'cleared'}`); }
+    }
+    const ap = S.players[S.activePlayer];
+    if (ap && HANDICAPS[ap.handicap]) { const want = 'HANDICAP_' + HANDICAPS[ap.handicap]; if (want !== v('difficulty')) put(F.difficulty.off, F.difficulty.len, encStr(want)); }
+    const adds = [];
+    for (const [name, val] of Object.entries(S.options)) {
+      const o = P.options.find(x => x.name === name);
+      if (o) { if (o.value !== val) { put(o.off, 4, encInt(val)); changes.push(`${label(name)} ${val ? 'on' : 'off'}`); } }
+      else if (val) { adds.push(encStr(name), encInt(val)); changes.push(`${label(name)} on (added)`); }
+    }
+    if (adds.length) { put(F.gameOptionCount.off, 4, encInt(P.options.length + adds.length / 2)); put(P.optionsEnd, 0, concat(adds)); }
+    const qc = S.options.GAMEOPTION_QUICK_COMBAT;
+    if (qc !== undefined && !!qc !== !!v('quickCombat')) put(F.quickCombat.off, 1, [qc ? 1 : 0]);
+    return { patches, changes };
+  }
+  function concat(parts) { const n = parts.reduce((a, b) => a + b.length, 0), out = new Uint8Array(n); let p = 0; for (const b of parts) { out.set(b, p); p += b.length; } return out; }
+  function apply(u8, patches) {
+    const ps = [...patches].sort((a, b) => a.off - b.off || a.len - b.len), parts = []; let p = 0;
+    for (const x of ps) { if (x.off < p) throw new Error('Overlapping edits at ' + hex(x.off)); parts.push(u8.subarray(p, x.off), x.bytes); p = x.off + x.len; }
+    parts.push(u8.subarray(p)); return concat(parts);
+  }
+  function crc32(u8) { let t = crc32.t; if (!t) { t = crc32.t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } } let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = t[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(name, data, now = new Date()) {
+    const nb = TE.encode(name), crc = crc32(data), n = data.length;
+    const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    const lh = new Uint8Array(30 + nb.length), a = new DataView(lh.buffer);
+    a.setUint32(0, 0x04034b50, true); a.setUint16(4, 20, true); a.setUint16(6, 0x0800, true); a.setUint16(8, 0, true); a.setUint16(10, time, true); a.setUint16(12, date, true);
+    a.setUint32(14, crc, true); a.setUint32(18, n, true); a.setUint32(22, n, true); a.setUint16(26, nb.length, true); a.setUint16(28, 0, true); lh.set(nb, 30);
+    const cd = new Uint8Array(46 + nb.length), b = new DataView(cd.buffer);
+    b.setUint32(0, 0x02014b50, true); b.setUint16(4, 20, true); b.setUint16(6, 20, true); b.setUint16(8, 0x0800, true); b.setUint16(10, 0, true); b.setUint16(12, time, true); b.setUint16(14, date, true);
+    b.setUint32(16, crc, true); b.setUint32(20, n, true); b.setUint32(24, n, true); b.setUint16(28, nb.length, true); b.setUint32(42, 0, true); cd.set(nb, 46);
+    const end = new Uint8Array(22), e = new DataView(end.buffer);
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, 1, true); e.setUint16(10, 1, true); e.setUint32(12, cd.length, true); e.setUint32(16, lh.length + n, true);
+    return concat([lh, data, cd, end]);
+  }
+  const STATUS = { 0: 'Open', 1: 'AI', 2: 'Dead', 3: 'Human', 4: 'None' };
+  const VICTORIES = ['Time', 'Science', 'Domination', 'Cultural', 'Diplomatic'];
+  const GAMETYPES = { 0: 'Single player', 1: 'Multiplayer', 2: 'Hotseat' };
+  const OPTION_LABELS = {
+    GAMEOPTION_QUICK_COMBAT: 'Quick combat', GAMEOPTION_QUICK_MOVEMENT: 'Quick movement', GAMEOPTION_ALWAYS_WAR: 'Always war', GAMEOPTION_ALWAYS_PEACE: 'Always peace',
+    GAMEOPTION_NO_CHANGING_WAR_PEACE: 'Permanent war or peace', GAMEOPTION_NO_BARBARIANS: 'No barbarians', GAMEOPTION_RAGING_BARBARIANS: 'Raging barbarians',
+    GAMEOPTION_NO_CITY_RAZING: 'No city razing', GAMEOPTION_ONE_CITY_CHALLENGE: 'One-city challenge', GAMEOPTION_COMPLETE_KILLS: 'Complete kills',
+    GAMEOPTION_RANDOM_PERSONALITIES: 'Random personalities', GAMEOPTION_POLICY_SAVING: 'Policy saving', GAMEOPTION_PROMOTION_SAVING: 'Promotion saving',
+    GAMEOPTION_NO_POLICIES: 'Disable policies', GAMEOPTION_NO_HAPPINESS: 'Disable happiness', GAMEOPTION_NO_SCIENCE: 'Disable research',
+    GAMEOPTION_NO_RELIGION: 'Disable religion', GAMEOPTION_NO_ESPIONAGE: 'Disable espionage', GAMEOPTION_NO_LEAGUES: 'Disable World Congress',
+    GAMEOPTION_NO_CULTURE_OVERVIEW_UI: 'Hide culture overview', GAMEOPTION_DISABLE_START_BIAS: 'Disable start bias', GAMEOPTION_NEW_RANDOM_SEED: 'New random seed',
+    GAMEOPTION_LOCK_MODS: 'Lock mods', GAMEOPTION_PITBOSS: 'Pitboss', GAMEOPTION_END_TURN_TIMER_ENABLED: 'Turn timer',
+    GAMEOPTION_DYNAMIC_TURNS: 'Hybrid turns', GAMEOPTION_SIMULTANEOUS_TURNS: 'Simultaneous turns'
+  };
+  const label = n => OPTION_LABELS[n] || nice(n);
+  const nice = s => (s || '').replace(/^(CIVILIZATION|LEADER|HANDICAP|ERA|GAMESPEED|WORLDSIZE|GAMEOPTION|MINOR_CIV|MINOR|PLAYERCOLOR)_/, '').toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const hname = h => HANDICAPS[h] ? nice('HANDICAP_' + HANDICAPS[h]) : 'Type ' + h;
+  // True when a re-parsed state carries every value the tuner meant to write.
+  function matches(cs, S) {
+    const keys = ['maxTurns', 'privateGame', 'timerLen', 'activePlayer', 'gameType'];
+    if (keys.some(k => cs[k] !== S[k]) || JSON.stringify(cs.victories) !== JSON.stringify(S.victories)) return false;
+    if (Object.entries(S.options).some(([n, v]) => (cs.options[n] || 0) !== v)) return false;
+    return Object.entries(S.players).every(([i, p]) => cs.players[i] ? ['status', 'handicap', 'password'].every(k => cs.players[i][k] === p[k]) : p.status === 1 || p.status === 3 ? false : true);
+  }
+  return { parse, stateOf, diff, apply, matches, zip, crc32, nice, hname, label, hex, HANDICAPS, STATUS, VICTORIES, GAMETYPES, OPTION_LABELS };
+})();
+if (typeof module !== 'undefined') module.exports = Civ5;
+/*CORE-END*/
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TEAM_HUES = ['#b5462e', '#2f6fa8', '#4e8a3a', '#8a4fa0', '#c08a1e', '#2a8a86', '#a03a6a', '#5a6a2a', '#6a5aa8', '#a8602a'];
+const EXTRA_OPTS = ['GAMEOPTION_ALWAYS_WAR', 'GAMEOPTION_ALWAYS_PEACE', 'GAMEOPTION_NO_CHANGING_WAR_PEACE', 'GAMEOPTION_NO_BARBARIANS', 'GAMEOPTION_RAGING_BARBARIANS', 'GAMEOPTION_NO_CITY_RAZING', 'GAMEOPTION_ONE_CITY_CHALLENGE', 'GAMEOPTION_COMPLETE_KILLS', 'GAMEOPTION_RANDOM_PERSONALITIES', 'GAMEOPTION_POLICY_SAVING', 'GAMEOPTION_PROMOTION_SAVING', 'GAMEOPTION_NO_POLICIES', 'GAMEOPTION_NO_HAPPINESS', 'GAMEOPTION_NO_SCIENCE', 'GAMEOPTION_NO_RELIGION', 'GAMEOPTION_NO_ESPIONAGE', 'GAMEOPTION_NO_LEAGUES', 'GAMEOPTION_NO_CULTURE_OVERVIEW_UI', 'GAMEOPTION_DISABLE_START_BIAS', 'GAMEOPTION_NEW_RANDOM_SEED', 'GAMEOPTION_LOCK_MODS', 'GAMEOPTION_PITBOSS'];
+const HIDDEN_OPTS = ['GAMEOPTION_DYNAMIC_TURNS', 'GAMEOPTION_SIMULTANEOUS_TURNS', 'GAMEOPTION_END_TURN_TIMER_ENABLED'];
+let P = null, S0 = null, S = null, name = '', full = false;
+const clone = o => JSON.parse(JSON.stringify(o));
+const kb = n => n >= 1048576 ? (n / 1048576).toFixed(2) + ' MB' : (n / 1024).toFixed(1) + ' KB';
+
+function load(u8, fileName) {
+  P = Civ5.parse(u8); name = fileName; full = true;
+  S0 = Civ5.stateOf(P); S = clone(S0);
+  $('app').hidden = false; $('dock').hidden = false;
+  renderAll(); msg('');
+}
+
+function renderTop() {
+  const F = P.F, v = n => F[n].value;
+  $('fname').textContent = name;
+  $('fmeta').textContent = kb(P.u8.length) + ' · build ' + v('gameBuild');
+  const chips = [['Turn', v('turn')], ['Era', Civ5.nice(v('currentEra'))], ['Speed', Civ5.nice(v('gameSpeed'))], ['Map', Civ5.nice(v('worldSize')) + ' ' + v('mapScript').split('\\').pop().replace(/\.lua$/i, '')],
+    ['Difficulty', Civ5.nice(v('difficulty'))], ['Mode', Civ5.GAMETYPES[v('gameType')] || '?'], ['Version', v('gameVersion')]];
+  if (P.dlc.length) chips.push(['DLC', P.dlc.join(', ')]);
+  if (P.mods.length) chips.push(['Mods', P.mods.join(', ')]);
+  $('chips').innerHTML = chips.map(([k, x]) => `<li>${esc(k)} <b>${esc(x)}</b></li>`).join('');
+  const body = full ? P.bodyLength : 0, tot = P.headerEnd + body;
+  const segs = [['Setup header (editable)', P.headerEnd, 'var(--bronze)'], ['Compressed game state (copied as is)', body, 'var(--teal)']].filter(s => s[1] > 0);
+  $('mapbar').innerHTML = segs.map(([, n, c]) => `<span style="width:${Math.max(1.2, n / tot * 100)}%;background:${c}"></span>`).join('');
+  $('maplegend').innerHTML = segs.map(([l, n, c]) => `<span><i style="background:${c}"></i>${esc(l)}: ${kb(n)}</span>`).join('');
+  $('note').textContent = '';
+}
+
+function renderRoster() {
+  const F = P.F, v = n => F[n].value, act = S.activePlayer;
+  const rows = Object.keys(S.players).map(Number).sort((a, b) => a - b).map(i => {
+    const p = S.players[i], o = S0.players[i], team = v('teams')[i];
+    const status = (o.status === 1 || o.status === 3)
+      ? `<select data-k="status" data-i="${i}" aria-label="Status, slot ${i}" class="${p.status !== o.status ? 'changed' : ''}"><option value="3"${p.status === 3 ? ' selected' : ''}>Human</option><option value="1"${p.status === 1 ? ' selected' : ''}>AI</option></select>`
+      : `<span class="dead">${esc(Civ5.STATUS[o.status] || o.status)}</span>`;
+    const hs = Civ5.HANDICAPS.map((h, k) => `<option value="${k}"${p.handicap === k ? ' selected' : ''}>${esc(Civ5.hname(k))}</option>`).join('') + (Civ5.HANDICAPS[p.handicap] ? '' : `<option value="${p.handicap}" selected>Type ${p.handicap}</option>`);
+    return `<tr><td data-l="Slot">${i}</td>
+      <td data-l="Civilization" class="civ"><b>${esc(Civ5.nice(v('civKeys')[i]))}</b><small>${esc(v('leaderNames')[i] || Civ5.nice(v('leaderKeys')[i]))}</small></td>
+      <td data-l="Player">${esc(v('nicknames')[i] || '—')}</td>
+      <td data-l="Team"><span class="team" style="background:${TEAM_HUES[team % TEAM_HUES.length]}">${team + 1}</span></td>
+      <td data-l="Status">${status}</td>
+      <td data-l="Difficulty"><select data-k="handicap" data-i="${i}" aria-label="Difficulty, slot ${i}" class="${p.handicap !== o.handicap ? 'changed' : ''}">${hs}</select></td>
+      <td data-l="Password"><input type="text" data-k="password" data-i="${i}" value="${esc(p.password)}" placeholder="none" aria-label="Password, slot ${i}" autocomplete="off" spellcheck="false" class="${p.password !== o.password ? 'changed' : ''}"></td>
+      <td data-l="Opens as"><label class="radio"><input type="radio" name="active" value="${i}"${act === i ? ' checked' : ''} aria-label="Open as slot ${i}"></label></td></tr>`;
+  });
+  $('roster').tBodies[0].innerHTML = rows.join('');
+  const minors = v('minorCivTypes').filter(Boolean);
+  $('minors').hidden = !minors.length;
+  $('minors').querySelector('summary').textContent = `${minors.length} city-states (not editable)`;
+  $('minors').querySelector('ul').innerHTML = minors.map(m => `<li>${esc(Civ5.nice(m))}</li>`).join('');
+}
+
+function renderSettings() {
+  $('victories').innerHTML = S.victories.map((on, i) => `<div class="row"><label><input type="checkbox" data-vic="${i}"${on ? ' checked' : ''}>${esc(Civ5.VICTORIES[i] || 'Victory ' + i)} victory</label></div>`).join('');
+  $('maxTurns').value = S.maxTurns;
+  const o = S.options, dyn = o.GAMEOPTION_DYNAMIC_TURNS, sim = o.GAMEOPTION_SIMULTANEOUS_TURNS;
+  document.querySelector(`input[name=tm][value=${dyn ? 'hyb' : sim ? 'sim' : 'seq'}]`).checked = true;
+  $('timerOn').checked = !!o.GAMEOPTION_END_TURN_TIMER_ENABLED;
+  $('timerLen').value = S.timerLen;
+  $('privateGame').checked = S.privateGame;
+  $('gameType').value = S.gameType;
+  const names = [...P.options.map(x => x.name).filter(n => !HIDDEN_OPTS.includes(n)), ...EXTRA_OPTS.filter(n => !P.options.some(x => x.name === n))];
+  $('options').innerHTML = names.map(n => {
+    const inSave = P.options.some(x => x.name === n);
+    return `<div class="row"><label><input type="checkbox" data-opt="${esc(n)}"${o[n] ? ' checked' : ''}>${esc(Civ5.label(n))}</label>${inSave ? '' : '<span class="new">added</span>'}</div>`;
+  }).join('');
+  turnHint();
+}
+function turnHint() {
+  const t = P.F.turn.value, m = S.maxTurns;
+  $('turnFill').style.width = m > 0 ? Math.min(100, t / m * 100) + '%' : '0%';
+  $('turnHint').textContent = m > 0 ? `Turn ${t} of ${m}: ${Math.max(0, m - t)} left before the game ends${S.victories[0] ? ' on time victory' : ''}.` : 'No turn limit set.';
+}
+
+function renderDecoded() {
+  const q = $('q').value.trim().toLowerCase();
+  const edited = new Set(['maxTurns', 'victories', 'privateGame', 'pitBossTurnTime', 'activePlayer', 'gameType', 'gameModeByte', 'slotStatus', 'slotStatus2', 'handicaps', 'handicaps2', 'civPasswords', 'difficulty', 'quickCombat', 'gameOptionCount']);
+  const show = f => {
+    const x = f.value;
+    if (Array.isArray(x)) {
+      const def = f.kind === 's' ? '' : x.reduce((a, b, i, arr) => arr.filter(y => y === b).length > arr.filter(y => y === a).length ? b : a, x[0]);
+      const rest = x.map((y, i) => [i, y]).filter(([, y]) => y !== def);
+      return `[${x.length}] ` + (rest.length ? rest.slice(0, 14).map(([i, y]) => `${i}: ${y}`).join(' · ') + (rest.length > 14 ? ` · +${rest.length - 14} more` : '') + (def !== '' ? ` · rest ${def}` : '') : `all ${def === '' ? 'empty' : def}`);
+    }
+    if (x instanceof Uint8Array) return Array.from(x.slice(0, 24), b => b.toString(16).padStart(2, '0')).join(' ') + (x.length > 24 ? ' …' : '');
+    return x === '' ? '(empty)' : String(x);
+  };
+  const rows = P.fields.filter(f => !q || f.name.toLowerCase().includes(q) || String(show(f)).toLowerCase().includes(q));
+  $('decBody').innerHTML = rows.map(f => `<tr class="${edited.has(f.name) || /^gameOption\[/.test(f.name) ? 'edit' : ''}"><td>${Civ5.hex(f.off)}</td><td>${esc(f.name)}</td><td class="ty">${esc(f.type)}</td><td>${f.len}</td><td>${esc(show(f))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No fields match.</td></tr>';
+  $('decSub').textContent = `${P.fields.length} fields across ${kb(P.headerEnd)}, in the order the game writes them (CvPreGame). Bold rows are the ones this tuner edits.`;
+}
+
+function refresh() {
+  const { changes } = Civ5.diff(P, S);
+  $('count').textContent = changes.length ? `${changes.length} change${changes.length > 1 ? 's' : ''}` : 'No changes';
+  $('chgList').innerHTML = changes.map(c => `<li>${esc(c)}</li>`).join('');
+  $('chgSub').textContent = changes.length ? 'These will be written into the tuned copy:' : 'Nothing changed yet. Edit a player or setting above.';
+  $('save').disabled = !changes.length;
+  turnHint();
+}
+function renderAll() { renderTop(); renderRoster(); renderSettings(); renderDecoded(); refresh(); }
+function msg(t, err) { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; }
+
+document.addEventListener('change', e => {
+  const t = e.target; if (!P) return;
+  if (t.dataset.k) {
+    const p = S.players[t.dataset.i];
+    if (t.dataset.k === 'status' || t.dataset.k === 'handicap') p[t.dataset.k] = +t.value;
+    t.classList.toggle('changed', String(p[t.dataset.k]) !== String(S0.players[t.dataset.i][t.dataset.k]));
+  } else if (t.name === 'active') S.activePlayer = +t.value;
+  else if (t.dataset.vic !== undefined) S.victories[+t.dataset.vic] = t.checked;
+  else if (t.dataset.opt) S.options[t.dataset.opt] = t.checked ? 1 : 0;
+  else if (t.name === 'tm') { S.options.GAMEOPTION_DYNAMIC_TURNS = t.value === 'hyb' ? 1 : 0; S.options.GAMEOPTION_SIMULTANEOUS_TURNS = t.value === 'sim' ? 1 : 0; }
+  else if (t.id === 'timerOn') S.options.GAMEOPTION_END_TURN_TIMER_ENABLED = t.checked ? 1 : 0;
+  else if (t.id === 'privateGame') S.privateGame = t.checked;
+  else if (t.id === 'gameType') S.gameType = +t.value;
+  else return;
+  tidyOptions(); refresh();
+});
+document.addEventListener('input', e => {
+  const t = e.target; if (!P) return;
+  if (t.dataset.k === 'password') { S.players[t.dataset.i].password = t.value; t.classList.toggle('changed', t.value !== S0.players[t.dataset.i].password); }
+  else if (t.id === 'maxTurns' || t.id === 'timerLen') { const n = Math.round(+t.value); if (!Number.isFinite(n) || n < 0 || t.value === '') return; if (t.id === 'maxTurns') S.maxTurns = n; else S.timerLen = n; }
+  else if (t.id === 'q') { renderDecoded(); return; }
+  else return;
+  refresh();
+});
+// Options that were absent and are switched back off need no entry.
+function tidyOptions() { for (const n of Object.keys(S.options)) if (!P.options.some(x => x.name === n) && !S.options[n]) delete S.options[n]; }
+
+$('reset').onclick = () => { if (!P) return; S = clone(S0); renderAll(); msg('Back to the save as loaded.'); };
+$('file').onchange = e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ''; };
+function readFile(f) {
+  f.arrayBuffer().then(buf => { try { load(new Uint8Array(buf), f.name); } catch (err) { msg(err.message, true); } }, () => msg('Could not read that file.', true));
+}
+let dragDepth = 0;
+addEventListener('dragenter', e => { e.preventDefault(); if (dragDepth++ === 0) $('top').classList.add('drop'); });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('top').classList.remove('drop'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('top').classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+
+let downloads = null;
+if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { downloads = d; }, () => {});
+$('save').onclick = async () => {
+  if (!P || !full) return;
+  let out;
+  try {
+    out = Civ5.apply(P.u8, Civ5.diff(P, S).patches);
+    const check = Civ5.parse(out), cs = Civ5.stateOf(check);
+    if (!Civ5.matches(cs, S)) throw new Error('The rewritten header did not read back as expected, so nothing was saved.');
+    if (check.bodyLength !== P.bodyLength) throw new Error('The game data block changed size, so nothing was saved.');
+  } catch (err) { msg(err.message, true); return; }
+  const base = name.replace(/\.civ5save$/i, ''), fileName = base + '-tuned.Civ5Save';
+  if (downloads) {
+    try { await downloads.save({ filename: fileName + '.zip', data: Civ5.zip(fileName, out) }); msg(`Saved ${fileName}.zip. Unzip it and copy the save into your Saves folder.`); }
+    catch (err) { const c = err && err.code; msg(c === 'declined' ? 'Save cancelled.' : c === 'rate_limited' ? 'A save prompt is already open. Try again in a moment.' : c === 'host_unavailable' ? 'This app can\'t save files. Open the tuner in a browser or on a computer.' : 'Saving isn\'t available here: ' + (err && err.message || c), c !== 'declined'); }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' })), a = document.createElement('a');
+  a.href = url; a.download = fileName; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  msg(`Saved ${fileName}. If nothing downloaded, open this page as a local file in your browser.`);
+};
+
+}
+</script>
+</body>
+</html>
